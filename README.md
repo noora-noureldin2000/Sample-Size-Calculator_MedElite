@@ -1,0 +1,108 @@
+# Sample Size Calculator for Medical Research
+
+Standalone repository of sample size calculation engines extracted from Mega Medical Writer. Contains **deterministic Python calculators** covering 9 primary methodologies plus clinical-study and advanced designs.
+
+## Repository Structure
+
+```
+├── calculators/
+│   ├── sample_size_calculator.py     # 9-method engine (Cochran, Yamane, Power Analysis,
+│   │                                  # Krejcie-Morgan, CI, Rules of Thumb, Pilot,
+│   │                                  # Finite Correction, Resource Equation)
+│   ├── clinical_sample_size.py       # Clinical study designs (diagnostic accuracy,
+│   │                                  # cohort two-arm, RCT, single-arm, prognosis EPV)
+│   ├── advanced_sample_size.py       # Advanced/power calculator (t-tests, chi-square,
+│   │                                  # survival log-rank, ANOVA, non-inferiority, RM-ANOVA)
+│   └── visualization.py              # Power curve plots (matplotlib, APA-style)
+├── guides/
+│   ├── power_analysis_guide.md       # Comprehensive power analysis guide (381 lines)
+│   ├── effect_sizes_and_power.md     # Effect size & power reference (581 lines)
+│   └── sample-size-power-calculator/
+│       └── SKILL.md                  # Advanced calculator AI skill guide
+├── references/
+│   └── sample-size-and-power-planning-assistant/
+│       ├── SKILL.md                  # Power planning AI skill guide
+│       ├── assumption-quality-audit.md
+│       ├── design-family-selection-rules.md
+│       ├── fallback-scenario-planning.md
+│       ├── hard-rules.md
+│       └── input-clarification-thresholds.md
+├── SKILL.md                          # Main methodology guide (9 methods)
+├── TUTORIAL.md                       # Beginner tutorial with AI prompts & visualization guide
+├── requirements.txt                  # numpy, scipy, matplotlib (advanced + visualization)
+└── README.md
+```
+
+## Quick Start
+
+```python
+# 9-Method Calculator (no dependencies needed)
+from calculators.sample_size_calculator import SampleSizeCalculator
+
+calc = SampleSizeCalculator()
+
+# Cochran's formula
+result = calc.cochran(p=0.5, e=0.05, confidence=0.95)
+print(f"Sample size: {result['sample_size']}")
+
+# Power analysis for two-sample t-test
+result = calc.power_analysis("two_sample_t_test", cohens_d=0.5)
+print(f"Total N: {result['sample_size']}, Per group: {result['sample_size_per_group']}")
+
+# Rules of thumb for logistic regression
+result = calc.rules_of_thumb("logistic_regression", num_predictors=5, prevalence=0.15, epv=10)
+
+# Clinical study calculator (no dependencies needed)
+from calculators.clinical_sample_size import calculate_sample_size
+result = calculate_sample_size("diagnostic", sensitivity=0.85, specificity=0.90, prevalence=0.3)
+
+# Advanced calculator (needs numpy, scipy)
+from calculators.advanced_sample_size import SampleSizeCalculator as AdvancedCalc
+adv = AdvancedCalc()
+result = adv.ttest_independent(effect_size=0.5)
+
+# Repeated measures ANOVA
+result = adv.rm_anova(f=0.25, ng=2, nm=5, corr=0.5)
+print(f"RM-ANOVA: {result['total_n']} total, {result['n_per_group']} per group")
+```
+
+## Installation
+
+```bash
+pip install -r requirements.txt   # Needed for advanced module + visualization
+```
+
+For the 9-method engine and clinical calculator no dependencies are required (standard library only).
+
+## Tutorial
+
+A complete beginner-friendly guide is available in `TUTORIAL.md`. It covers:
+
+- **Part 1-2**: Step-by-step sample size calculation with AI prompts
+- **Part 3**: When to use each calculator method
+- **Part 4**: Thesis-ready reporting templates
+- **Part 5-6**: Glossary, common mistakes, cheat sheet
+- **Part 7**: Power curve visualization with APA-style reporting templates
+
+## Power Curves
+
+Generate APA-style publication-ready power curves:
+
+```python
+from calculators.visualization import power_vs_sample_size
+
+fig = power_vs_sample_size(effect_sizes=(0.2, 0.5, 0.8),
+                           n_max=400,
+                           filename="power_curve.png",
+                           dpi=300)
+```
+
+Three plot types available: Power vs. Sample Size, Power vs. Effect Size, and Required N vs. Effect Size. See `TUTORIAL.md` Part 7 for full usage and APA reporting templates.
+
+## Usage with AI Agents
+
+The `SKILL.md` files in the root and subdirectories serve as instructions for AI agents (Claude, etc.) on methodology selection, calculation workflows, and reporting formats. The `references/` directory contains power-planning guidance with assumption quality auditing for protocol-stage planning.
+
+## License
+
+The calculators in this repository are derived from MIT-licensed sources.
