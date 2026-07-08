@@ -90,6 +90,7 @@ A complete beginner-friendly guide is available in `TUTORIAL.md`. It covers:
 - **Part 4**: Thesis-ready reporting templates
 - **Part 5-6**: Glossary, common mistakes, cheat sheet
 - **Part 7**: Power curve visualization with APA-style reporting templates
+- **Part 8**: Literature mining + full-text deep scan
 
 ## Power Curves
 
@@ -132,10 +133,37 @@ print(best["control_value"], best["control_sd"])
 
 Three data sources, tried in priority order:
 1. **Reference database** (`reference_db.py`) — pre-populated values for hypertension, diabetes, mortality, animal studies, surveys
-2. **PubMed search + LLM extraction** (`pubmed_client.py` + `llm_extractor.py`) — searches PubMed for matching studies, extracts values via OpenAI/Anthropic (falls back to heuristic regex)
+2. **PubMed search + LLM extraction** (`pubmed_client.py` + `llm_extractor.py`) — searches PubMed for matching studies, extracts values via OpenAI/Anthropic/Gemini (falls back to heuristic regex)
 3. **Heuristic fallback** — regex-based number extraction without API keys
 
-Set API keys in `.env` (see `.env.example`).
+### Deep Scan Mode — Full-Text Fetching
+
+With `deep_scan=True`, the module fetches full-text HTML/XML of verified open-access articles, parses Methods sections, extracts tables, and runs LLM extraction on the full article (not just the abstract):
+
+```python
+result = find_study_parameters(
+    primary_outcome="HbA1c",
+    study_design="RCT",
+    deep_scan=True,
+)
+
+# Full-text extraction yields richer data:
+best = result["best_estimate"]
+print(best.get("software_used"))       # e.g., "G*Power"
+print(best.get("power_value"))         # e.g., 80
+print(best.get("sample_size_method"))  # e.g., "Two-sample t-test"
+
+# Methods summaries from parsed full text:
+for m in result["methods_summaries"]:
+    print(m["citation"], m["sample_size_stated"], m["software_used"])
+```
+
+Three backends, tried in priority:
+1. **NCBI PMC OA API** — E-utilities NXML with section-aware parsing (tables, methods, results)
+2. **Europe PMC API** — JSON full text with abstract + methods + results sections
+3. **Direct HTTP** via `requests` + `BeautifulSoup` — PMC/PubMed HTML fallback
+
+Set API keys in `.env` (see `.env.example`). Requires `requests`, `beautifulsoup4`, `lxml`.
 
 ## Usage with AI Agents
 

@@ -2,8 +2,10 @@ import os
 from typing import Dict, Optional, List
 
 from .pubmed_client import search_pubmed
-from .llm_extractor import extract_from_abstract
+from .llm_extractor import extract_from_abstract, extract_from_full_text
 from .reference_db import suggest_values
+from .full_text_fetcher import fetch_full_text
+from .full_text_parser import parse_full_text
 
 
 def find_study_parameters(
@@ -14,6 +16,7 @@ def find_study_parameters(
     population: str = "",
     intervention: str = "",
     llm_provider: str = "auto",
+    deep_scan: bool = False,
 ) -> Dict:
     query_parts = []
     if primary_outcome:
@@ -37,6 +40,9 @@ def find_study_parameters(
         "best_estimate": {},
         "message": "",
         "access_disclaimers": [],
+        "deep_scan": deep_scan,
+        "full_text_articles": [],
+        "methods_summaries": [],
     }
 
     access_disclaimers = []
@@ -89,8 +95,11 @@ def find_study_parameters(
                     if params.get("control_value"):
                         params["source_verification"] = article.get("source_verification", {})
                         result["best_estimate"] = params
-                        result["message"] = f"Extracted from: {article['citation']}"
+                        result["message"] = f"Extracted from abstract: {article['citation']}"
                         break
+
+        if deep_scan and open_access_articles:
+            _run_deep_scan(open_access_articles, result, llm_provider)
 
     except ImportError:
         if not result["best_estimate"]:
@@ -101,9 +110,57 @@ def find_study_parameters(
 
     result["access_disclaimers"] = access_disclaimers
     if access_disclaimers:
-        result["message"] = result["message"] + " | " + access_disclaimers[0] if result["message"] else access_disclaimers[0]
+        disclaimer = access_disclaimers[0]
+        result["message"] = (result["message"] + " | " + disclaimer) if result["message"] else disclaimer
 
     return result
+
+
+def _run_deep_scan(articles: List[Dict], result: Dict, llm_provider: str) -> None:
+    for article in articles[:3]:
+        try:
+            fetched = fetch_full_text(article)
+            full_text = fetched.get("full_text", "")
+            if not full_text or len(full_text) < 500:
+                continue
+
+            parsed = parse_full_text(full_text)
+            result["full_text_articles"].append({
+                "pmid": article["pmid"],
+                "title": article["title"],
+                "citation": article["citation"],
+                "fetch_method": fetched.get("fetch_method", "none"),
+                "word_count": parsed["word_count"],
+                "section_counts": {k: len(v.split()) for k, v in parsed["sections"].items()},
+                "has_sample_size_section": parsed["has_sample_size_section"],
+                "methods_summary": parsed["methods_summary"],
+                "tables_count": len(parsed["tables"]),
+            })
+            result["methods_summaries"].append({
+                "pmid": article["pmid"],
+                "citation": article["citation"],
+                **parsed["methods_summary"],
+            })
+
+            ft_extracted = extract_from_full_text(full_text, llm_provider)
+            if ft_extracted and ft_extracted.get("primary_outcome"):
+                ft_extracted["pmid"] = article["pmid"]
+                ft_extracted["title"] = article["title"]
+                ft_extracted["citation"] = article["citation"]
+                ft_extracted["extraction_method"] = "full_text_llm"
+                ft_extracted["source_verification"] = article.get("source_verification", {})
+                result["extracted_values"][f"ft_{article['pmid']}"] = ft_extracted
+
+                if not result["best_estimate"] or not result["best_estimate"].get("control_value"):
+                    params = _extracted_to_parameters(ft_extracted)
+                    if params.get("control_value"):
+                        params["source_verification"] = article.get("source_verification", {})
+                        params["extraction_method"] = "full_text_llm"
+                        result["best_estimate"] = params
+                        result["message"] = f"Extracted from full text: {article['citation']}"
+
+        except Exception as e:
+            continue
 
 
 def _db_to_parameters(study: Dict) -> Dict:
@@ -138,8 +195,8 @@ def _extracted_to_parameters(extracted: Dict) -> Dict:
     params["outcome_type"] = extracted.get("outcome_type")
 
     if extracted.get("outcome_type") == "continuous":
-        params["control_value"] = extracted.get("control_group_value")
-        params["control_sd"] = extracted.get("standard_deviation")
+        params["control_value"] = extracted.get("control_group_value") or extracted.get("baseline_mean")
+        params["control_sd"] = extracted.get("standard_deviation") or extracted.get("baseline_sd")
         params["treatment_value"] = extracted.get("treatment_group_value")
         params["effect_size"] = extracted.get("effect_size")
         params["effect_size_type"] = extracted.get("effect_size_type")
@@ -155,5 +212,10 @@ def _extracted_to_parameters(extracted: Dict) -> Dict:
     params["study_design"] = extracted.get("study_design")
     params["sample_size_per_group"] = extracted.get("sample_size_per_group")
     params["total_sample_size"] = extracted.get("total_sample_size")
+    params["power_value"] = extracted.get("power_value")
+    params["alpha_value"] = extracted.get("alpha_value")
+    params["software_used"] = extracted.get("software_used")
+    params["sample_size_method"] = extracted.get("sample_size_method")
+    params["attrition_rate"] = extracted.get("attrition_rate")
     params["notes"] = extracted.get("citation_note")
     return params
