@@ -42,6 +42,7 @@ How much better do you expect your treatment to be?
 | Published paper on a similar population | Use their baseline values |
 | Pilot study (your own data) | Use your preliminary results |
 | Meta-analysis | Use the pooled effect size |
+| **Auto-extract from PubMed** | Use this repo's `literature/` module — searches PubMed and extracts baseline values, SDs, effect sizes automatically |
 | If truly nothing exists | Use a "clinically meaningful difference" — what difference would be large enough to change practice? |
 
 > **Warning**: Do NOT guess these numbers. Fabricated inputs produce worthless sample sizes.
@@ -368,4 +369,85 @@ Run the AI prompt and see if you get ~16 per group before attrition, ~19 per gro
 
 ---
 
-*This repo: Sample Size Calculator_MedElite. Tutorial v1.0, July 2026.*
+## Part 8: Literature Mining — Let the Repo Find Baseline Values for You
+
+Having trouble finding baseline values from published papers? The `literature/` module can **search PubMed**, **extract numbers from abstracts**, and return structured data ready to plug into any calculator.
+
+### How It Works (3 Layers)
+
+```
+Step 1: Check Reference Database
+    └─ Pre-populated values for common designs:
+       (hypertension, diabetes, mortality, animal studies, survey)
+       → Returns immediately, no API key needed
+
+Step 2: Search PubMed + LLM Extraction  (if no match in DB)
+    └─ Searches PubMed by keyword
+    └─ Feeds abstracts to OpenAI / Anthropic
+    └─ Returns extracted: baseline mean, SD, effect size
+    └─ Requires: NCBI API key + optional LLM key
+
+Step 3: Heuristic Fallback  (if no LLM key set)
+    └─ Regex-based number extraction from abstracts
+    └─ Less accurate but requires zero API keys
+```
+
+### One-Line Usage
+
+```python
+from literature.literature_miner import find_study_parameters
+
+result = find_study_parameters(
+    primary_outcome="systolic blood pressure",
+    study_design="RCT",
+    population="hypertension",
+    intervention="ACE inhibitor"
+)
+
+best = result["best_estimate"]
+print(f"Control: {best['control_value']} ± {best['control_sd']}")
+print(f"Source: {best['source']} — {best['citation']}")
+```
+
+### Setup (5 Minutes)
+
+1. Get a free NCBI API key: https://ncbi.nlm.nih.gov/account/settings/
+2. Copy `.env.example` to `.env` and paste your key
+3. (Optional) Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` for LLM extraction
+4. Install dependencies: `pip install -r requirements.txt`
+
+### When to Use Each Source
+
+| Source | Best For | API Keys Needed |
+|--------|----------|-----------------|
+| Reference DB | Common designs (HTN, DM, mortality, animal) | None |
+| PubMed + LLM | Niche or specific populations | NCBI + OpenAI/Anthropic |
+| Heuristic | Quick scan when no LLM available | NCBI only |
+
+### Example: Full Pipeline
+
+```python
+from literature.literature_miner import find_study_parameters
+from calculators.advanced_sample_size import SampleSizeCalculator
+
+# Step 1: Find baseline values
+result = find_study_parameters(
+    primary_outcome="HbA1c",
+    study_design="RCT",
+    population="type 2 diabetes",
+    intervention="SGLT2 inhibitor"
+)
+
+best = result["best_estimate"]
+
+# Step 2: Use in calculator
+adv = SampleSizeCalculator()
+n = adv.ttest_independent(
+    effect_size=best.get("effect_size") or 0.8,
+)
+print(f"Need {n['n_per_group']} per group based on {best['citation']}")
+```
+
+---
+
+*This repo: Sample Size Calculator_MedElite. Tutorial v1.2, July 2026.*
