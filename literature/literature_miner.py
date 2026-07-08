@@ -1,0 +1,132 @@
+import os
+from typing import Dict, Optional, List
+
+from .pubmed_client import search_pubmed
+from .llm_extractor import extract_from_abstract
+from .reference_db import suggest_values
+
+
+def find_study_parameters(
+    study_title: str = "",
+    study_aim: str = "",
+    primary_outcome: str = "",
+    study_design: str = "",
+    population: str = "",
+    intervention: str = "",
+    llm_provider: str = "auto",
+) -> Dict:
+    query_parts = []
+    if primary_outcome:
+        query_parts.append(primary_outcome)
+    if study_design:
+        query_parts.append(study_design)
+    if population:
+        query_parts.append(population)
+    if intervention:
+        query_parts.append(intervention)
+    if study_aim:
+        query_parts.append(study_aim)
+
+    query = " ".join(query_parts) if query_parts else primary_outcome
+
+    result = {
+        "query": query,
+        "reference_db_matches": [],
+        "pubmed_results": [],
+        "extracted_values": {},
+        "best_estimate": {},
+        "message": "",
+    }
+
+    db_result = suggest_values(primary_outcome, study_design)
+    result["reference_db_matches"] = db_result.get("matches", [])
+    if db_result.get("found"):
+        best = db_result["matches"][0]
+        result["best_estimate"] = _db_to_parameters(best)
+        result["message"] = f"Found reference study: {best.get('citation', '')}"
+
+    try:
+        articles = search_pubmed(query, max_results=5)
+        result["pubmed_results"] = [
+            {
+                "pmid": a["pmid"],
+                "title": a["title"],
+                "authors": a["authors"],
+                "citation": a["citation"],
+                "abstract_preview": a["abstract"][:300] + "...",
+            }
+            for a in articles
+        ]
+
+        for article in articles:
+            if article["abstract"] and len(article["abstract"]) > 100:
+                extracted = extract_from_abstract(article["abstract"], llm_provider)
+                extracted["pmid"] = article["pmid"]
+                extracted["title"] = article["title"]
+                extracted["citation"] = article["citation"]
+                result["extracted_values"][article["pmid"]] = extracted
+
+                if not result.get("best_estimate") or not result["best_estimate"].get("control_value"):
+                    params = _extracted_to_parameters(extracted)
+                    if params.get("control_value"):
+                        result["best_estimate"] = params
+                        result["message"] = f"Extracted from: {article['citation']}"
+                        break
+
+    except ImportError:
+        if not result["best_estimate"]:
+            result["message"] = "biopython not installed. Install: pip install biopython"
+    except Exception as e:
+        if not result["best_estimate"]:
+            result["message"] = f"PubMed search unavailable: {e}"
+
+    return result
+
+
+def _db_to_parameters(study: Dict) -> Dict:
+    params = {"source": "reference_db", "citation": study.get("citation", "")}
+    if study.get("outcome_type") == "continuous":
+        params["outcome_type"] = "continuous"
+        params["control_value"] = study.get("control_mean")
+        params["control_sd"] = study.get("control_sd")
+        params["treatment_value"] = study.get("treatment_mean")
+        params["effect_size"] = study.get("effect_size_cohens_d")
+        params["effect_size_type"] = "cohens_d"
+    else:
+        params["outcome_type"] = "binary"
+        params["control_value"] = study.get("control_rate")
+        params["treatment_value"] = study.get("treatment_rate")
+        params["effect_size"] = study.get("absolute_risk_difference")
+        params["effect_size_type"] = "risk_difference"
+
+    params["study_design"] = study.get("study_design")
+    params["typical_n_per_group"] = study.get("typical_n_per_group")
+    params["notes"] = study.get("notes")
+    return params
+
+
+def _extracted_to_parameters(extracted: Dict) -> Dict:
+    params = {"source": "llm_extraction"}
+    params["primary_outcome"] = extracted.get("primary_outcome")
+    params["outcome_type"] = extracted.get("outcome_type")
+
+    if extracted.get("outcome_type") == "continuous":
+        params["control_value"] = extracted.get("control_group_value")
+        params["control_sd"] = extracted.get("standard_deviation")
+        params["treatment_value"] = extracted.get("treatment_group_value")
+        params["effect_size"] = extracted.get("effect_size")
+        params["effect_size_type"] = extracted.get("effect_size_type")
+    elif extracted.get("outcome_type") == "binary":
+        params["control_value"] = extracted.get("control_group_value")
+        params["treatment_value"] = extracted.get("treatment_group_value")
+        params["effect_size"] = extracted.get("effect_size")
+        params["effect_size_type"] = extracted.get("effect_size_type")
+    else:
+        params["control_value"] = extracted.get("control_group_value")
+        params["treatment_value"] = extracted.get("treatment_group_value")
+
+    params["study_design"] = extracted.get("study_design")
+    params["sample_size_per_group"] = extracted.get("sample_size_per_group")
+    params["total_sample_size"] = extracted.get("total_sample_size")
+    params["notes"] = extracted.get("citation_note")
+    return params

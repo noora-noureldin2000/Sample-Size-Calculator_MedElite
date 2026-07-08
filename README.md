@@ -14,6 +14,12 @@ Standalone repository of sample size calculation engines extracted from Mega Med
 │   ├── advanced_sample_size.py       # Advanced/power calculator (t-tests, chi-square,
 │   │                                  # survival log-rank, ANOVA, non-inferiority, RM-ANOVA)
 │   └── visualization.py              # Power curve plots (matplotlib, APA-style)
+├── literature/
+│   ├── pubmed_client.py              # PubMed search + abstract fetch via Bio.Entrez
+│   ├── llm_extractor.py              # LLM (OpenAI/Anthropic) extraction of baseline values
+│   ├── reference_db.py               # Pre-populated reference values for common designs
+│   ├── literature_miner.py           # Orchestrator: search → extract → return StudyParams
+│   └── __init__.py
 ├── guides/
 │   ├── power_analysis_guide.md       # Comprehensive power analysis guide (381 lines)
 │   ├── effect_sizes_and_power.md     # Effect size & power reference (581 lines)
@@ -29,7 +35,8 @@ Standalone repository of sample size calculation engines extracted from Mega Med
 │       └── input-clarification-thresholds.md
 ├── SKILL.md                          # Main methodology guide (9 methods)
 ├── TUTORIAL.md                       # Beginner tutorial with AI prompts & visualization guide
-├── requirements.txt                  # numpy, scipy, matplotlib (advanced + visualization)
+├── requirements.txt                  # numpy, scipy, matplotlib, biopython, openai, anthropic
+├── .env.example                      # API key template for NCBI and LLM providers
 └── README.md
 ```
 
@@ -98,6 +105,37 @@ fig = power_vs_sample_size(effect_sizes=(0.2, 0.5, 0.8),
 ```
 
 Three plot types available: Power vs. Sample Size, Power vs. Effect Size, and Required N vs. Effect Size. See `TUTORIAL.md` Part 7 for full usage and APA reporting templates.
+
+## Literature Mining — Auto-Extract Baseline Values
+
+Search PubMed and extract baseline values, SDs, and effect sizes from published abstracts to use as inputs to your sample size calculation:
+
+```bash
+pip install -r requirements.txt   # Includes biopython, openai, anthropic
+```
+
+```python
+# One-call orchestrator
+from literature.literature_miner import find_study_parameters
+
+result = find_study_parameters(
+    primary_outcome="HbA1c",
+    study_design="RCT",
+    population="type 2 diabetes",
+    intervention="metformin",
+)
+
+# Use the best estimate found
+best = result["best_estimate"]
+print(best["control_value"], best["control_sd"])
+```
+
+Three data sources, tried in priority order:
+1. **Reference database** (`reference_db.py`) — pre-populated values for hypertension, diabetes, mortality, animal studies, surveys
+2. **PubMed search + LLM extraction** (`pubmed_client.py` + `llm_extractor.py`) — searches PubMed for matching studies, extracts values via OpenAI/Anthropic (falls back to heuristic regex)
+3. **Heuristic fallback** — regex-based number extraction without API keys
+
+Set API keys in `.env` (see `.env.example`).
 
 ## Usage with AI Agents
 
