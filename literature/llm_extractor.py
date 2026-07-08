@@ -45,6 +45,8 @@ def extract_from_abstract(abstract: str, provider: str = "auto",
             provider = "openai"
         elif os.getenv("ANTHROPIC_API_KEY"):
             provider = "anthropic"
+        elif os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"):
+            provider = "gemini"
         else:
             return _parse_heuristic(abstract)
 
@@ -52,6 +54,8 @@ def extract_from_abstract(abstract: str, provider: str = "auto",
         return _extract_openai(abstract, api_key)
     elif provider == "anthropic":
         return _extract_anthropic(abstract, api_key)
+    elif provider == "gemini":
+        return _extract_gemini(abstract, api_key)
     else:
         return _parse_heuristic(abstract)
 
@@ -106,6 +110,29 @@ def _extract_anthropic(abstract: str, api_key: Optional[str] = None) -> Dict:
         if json_match:
             return json.loads(json_match.group())
         return _parse_heuristic(abstract)
+    except Exception:
+        return _parse_heuristic(abstract)
+
+
+def _extract_gemini(abstract: str, api_key: Optional[str] = None) -> Dict:
+    try:
+        import google.generativeai as genai
+    except ImportError:
+        return _parse_heuristic(abstract)
+
+    key = api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if not key:
+        return _parse_heuristic(abstract)
+
+    genai.configure(api_key=key)
+    model = genai.GenerativeModel(
+        "gemini-2.0-flash",
+        system_instruction="You extract structured data from medical abstracts. Return only valid JSON.",
+        generation_config={"temperature": 0.0, "response_mime_type": "application/json"},
+    )
+    try:
+        resp = model.generate_content(EXTRACTION_PROMPT.format(abstract=abstract))
+        return json.loads(resp.text)
     except Exception:
         return _parse_heuristic(abstract)
 
