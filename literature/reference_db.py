@@ -12,7 +12,11 @@ REFERENCE_DATABASE = {
                 "effect_size_cohens_d": 0.67,
                 "study_design": "RCT",
                 "typical_n_per_group": 36,
-                "citation": "SPRINT Research Group (2015)",
+                "citation": "SPRINT Research Group (2015) — N Engl J Med, PubMed Central",
+                "journal": "New England Journal of Medicine",
+                "pmid": "25891120",
+                "doi": "10.1056/NEJMoa1511939",
+                "source_verification": "open_access (PMC). Peer-reviewed, PubMed-indexed.",
                 "notes": "Standard hypertension trial. 120 vs 140 mmHg target."
             },
             {

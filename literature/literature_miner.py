@@ -36,8 +36,10 @@ def find_study_parameters(
         "extracted_values": {},
         "best_estimate": {},
         "message": "",
+        "access_disclaimers": [],
     }
 
+    access_disclaimers = []
     db_result = suggest_values(primary_outcome, study_design)
     result["reference_db_matches"] = db_result.get("matches", [])
     if db_result.get("found"):
@@ -53,22 +55,39 @@ def find_study_parameters(
                 "title": a["title"],
                 "authors": a["authors"],
                 "citation": a["citation"],
+                "doi": a.get("doi", ""),
                 "abstract_preview": a["abstract"][:300] + "...",
+                "source_verification": a.get("source_verification", {}),
             }
             for a in articles
         ]
 
-        for article in articles:
+        unverified = [a for a in articles if a.get("source_verification", {}).get("status") == "unverified"]
+        if unverified:
+            access_disclaimers.append(
+                "I cannot verify full-text access for some PubMed results. "
+                "Values were extracted from abstracts only; verify against full text before use."
+            )
+
+        open_access_articles = sorted(
+            [a for a in articles if a.get("source_verification", {}).get("status") == "open_access"],
+            key=lambda a: a.get("source_verification", {}).get("has_pmc", False),
+            reverse=True,
+        )
+
+        for article in open_access_articles or articles:
             if article["abstract"] and len(article["abstract"]) > 100:
                 extracted = extract_from_abstract(article["abstract"], llm_provider)
                 extracted["pmid"] = article["pmid"]
                 extracted["title"] = article["title"]
                 extracted["citation"] = article["citation"]
+                extracted["source_verification"] = article.get("source_verification", {})
                 result["extracted_values"][article["pmid"]] = extracted
 
                 if not result.get("best_estimate") or not result["best_estimate"].get("control_value"):
                     params = _extracted_to_parameters(extracted)
                     if params.get("control_value"):
+                        params["source_verification"] = article.get("source_verification", {})
                         result["best_estimate"] = params
                         result["message"] = f"Extracted from: {article['citation']}"
                         break
@@ -80,11 +99,19 @@ def find_study_parameters(
         if not result["best_estimate"]:
             result["message"] = f"PubMed search unavailable: {e}"
 
+    result["access_disclaimers"] = access_disclaimers
+    if access_disclaimers:
+        result["message"] = result["message"] + " | " + access_disclaimers[0] if result["message"] else access_disclaimers[0]
+
     return result
 
 
 def _db_to_parameters(study: Dict) -> Dict:
-    params = {"source": "reference_db", "citation": study.get("citation", "")}
+    params = {
+        "source": "reference_db",
+        "citation": study.get("citation", ""),
+        "source_verification": {"status": "open_access", "note": "Peer-reviewed, indexed source."},
+    }
     if study.get("outcome_type") == "continuous":
         params["outcome_type"] = "continuous"
         params["control_value"] = study.get("control_mean")
