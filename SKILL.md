@@ -67,8 +67,10 @@ graph TD
 ### 3. Statistical Power Analysis
 - **Objective**: Determining sample size for hypothesis testing to control both false positives ($\alpha$) and false negatives ($\beta$).
 - **Common tests**:
-  - Two-arm independent t-test: $n_{\text{group}} = \frac{2 \cdot (Z_{\alpha/2} + Z_{\beta})^2}{d^2}$ (where $d$ is Cohen's $d$).
-  - Two-arm comparison of proportions: $n_{\text{group}} = \frac{(Z_{\alpha/2} + Z_{\beta})^2 \cdot (p_1(1-p_1) + p_2(1-p_2))}{(p_1 - p_2)^2}$.
+  - Two-arm independent t-test (exact noncentral-t equivalent): $n_1 = \frac{1+r}{r}\cdot\frac{(Z_{\alpha/2} + Z_{\beta})^2}{d^2} + \frac{Z_{\alpha/2}^2}{2(1+r)}$, with $n_2 = r\,n_1$ (where $d$ is Cohen's $d$; for $r=1$ this adds $Z_{\alpha/2}^2/4$ to the usual formula).
+  - Paired/one-sample t-test: $n = \frac{(Z_{\alpha/2} + Z_{\beta})^2}{d^2} + \frac{Z_{\alpha/2}^2}{2}$.
+  - Two-arm comparison of proportions (Fleiss): $n_1 = \frac{\left(Z_{\alpha/2}\sqrt{(1+1/r)\bar{p}(1-\bar{p})} + Z_{\beta}\sqrt{p_1(1-p_1) + p_0(1-p_0)/r}\right)^2}{(p_1 - p_0)^2}$, with $\bar{p} = (p_1 + r\,p_0)/(1+r)$ and $n_0 = r\,n_1$. Add the Fleiss continuity correction when the analysis will use a corrected chi-square or Fisher's exact test.
+  - One-way ANOVA (>2 groups): solve the exact noncentral-F equation for the smallest $n$ per group; the plain two-group normal formula is not valid for $g>2$.
 
 ### 4. Krejcie-Morgan Table / Formula
 - **Objective**: Determining sample size for a finite population based on chi-square distribution of proportions.
@@ -97,6 +99,33 @@ graph TD
 ### 9. Resource-Based (Resource Equation) Method
 - **Objective**: Sizing exploratory laboratory or animal studies when power parameters are completely unavailable.
 - **Formula**: $E = N - B - T$ (where $E$ is error degrees of freedom, targeting $10 \le E \le 20$).
+
+---
+
+## 2b. Exact / Reference Methods (Evidencia Scientific Core)
+
+The 9 methods above are complemented by `calculators/exact_methods.py`, which implements the
+published formulas used by the Evidencia / Negida Handbook calculator. The parity values and
+key engine outputs are pinned by `tests/test_exact_core.py`.
+
+| Design | Method / formula | Entry point |
+|---|---|---|
+| Single proportion (+FPC) | $n = Z^2p(1-p)/d^2$; $n/(1+(n-1)/N)$ | `single_proportion`, `cochran` |
+| Unmatched case-control | Fleiss; $p_1 = OR\cdot p_0/(1+p_0(OR-1))$ | `case_control` |
+| Two proportions / cohort | Fleiss with ratio $r$ and optional continuity correction | `power_analysis("two_sample_proportion")`, `cohort` |
+| Matched case-control | Dupont (1988) 1:M, correlation $\phi$ | `matched_case_control` |
+| Paired cohort | Dupont paired binary, correlation $\phi$ | `paired_cohort` |
+| Survival | Schoenfeld events; exponential survival with accrual/follow-up | `survival_logrank`, `survival_time` |
+| Correlation | Fisher z: $n = ((Z_{\alpha/2}+Z_{\beta})/|\operatorname{atanh}r|)^2 + 3$ | `correlation` |
+| Superiority (means) | Julious/Guenther correction (exact noncentral t in the advanced engine) | `superiority_means`, `ttest_independent` |
+| Non-inferiority | One-sided alpha; effective margin $M+\delta$ | `noninferiority*` |
+| Equivalence | TOST power, parallel or crossover | `equivalence_means`, `equivalence_binary` |
+| Single mean | $n = (Z\sigma/d)^2$ | `single_mean` |
+| Pre/post continuous | Paired t correction | `paired_mean` |
+| Pre/post categorical | McNemar (Connor 1987) | `mcnemar` |
+| >2 groups | Exact noncentral-F ANOVA, or treatments-vs-control rule | `anova`, `anova_control` |
+| Diagnostic accuracy | Buderer (1996) | `diagnostic_accuracy` |
+| AUC | Hanley–McNeil (1982) | `auc` |
 
 ---
 

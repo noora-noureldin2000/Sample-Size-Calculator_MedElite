@@ -6,14 +6,19 @@ Standalone repository of sample size calculation engines extracted from Mega Med
 
 ```
 ├── calculators/
+│   ├── exact_methods.py              # Exact/reference scientific core (Fleiss, Dupont,
+│   │                                  # Schoenfeld, Fisher z, Buderer, McNemar, AUC,
+│   │                                  # TOST, non-inferiority, single/paired means)
 │   ├── sample_size_calculator.py     # 9-method engine (Cochran, Yamane, Power Analysis,
 │   │                                  # Krejcie-Morgan, CI, Rules of Thumb, Pilot,
 │   │                                  # Finite Correction, Resource Equation)
 │   ├── clinical_sample_size.py       # Clinical study designs (diagnostic accuracy,
 │   │                                  # cohort two-arm, RCT, single-arm, prognosis EPV)
-│   ├── advanced_sample_size.py       # Advanced/power calculator (t-tests, chi-square,
-│   │                                  # survival log-rank, ANOVA, non-inferiority, RM-ANOVA)
+│   ├── advanced_sample_size.py       # Exact t / noncentral-F ANOVA, survival, RM-ANOVA,
+│   │                                  # non-inferiority, plus core-design wrappers
 │   └── visualization.py              # Power curve plots (matplotlib, APA-style)
+├── tests/
+│   └── test_exact_core.py            # Evidencia parity + exact-reference regression tests
 ├── literature/
 │   ├── pubmed_client.py              # PubMed search + abstract fetch via Bio.Entrez
 │   ├── llm_extractor.py              # LLM (OpenAI/Anthropic) extraction of baseline values
@@ -52,9 +57,21 @@ calc = SampleSizeCalculator()
 result = calc.cochran(p=0.5, e=0.05, confidence=0.95)
 print(f"Sample size: {result['sample_size']}")
 
-# Power analysis for two-sample t-test
+# Power analysis for two-sample t-test (64 per group, exact noncentral-t equivalent)
 result = calc.power_analysis("two_sample_t_test", cohens_d=0.5)
 print(f"Total N: {result['sample_size']}, Per group: {result['sample_size_per_group']}")
+
+# Exact/reference designs (Evidencia / Negida Handbook scientific core)
+result = calc.case_control(odds_ratio=2.68, p0=0.336, power=0.90)
+result = calc.matched_case_control(odds_ratio=2.68, p0=0.336, phi=0.2, power=0.90)
+result = calc.paired_cohort(p1=0.51, p0=0.47, phi=0.2)
+result = calc.survival_time(median_experimental=8.8, median_control=6.9,
+                            accrual=2, follow_up=12, power=0.90)
+result = calc.correlation(r=0.46, power=0.90)
+result = calc.noninferiority_binary(p_new=0.17, p_standard=0.14, margin=0.20, power=0.90)
+result = calc.equivalence_means(diff=0, sd=10, margin=5, power=0.90)
+result = calc.mcnemar(p_before=0.30, p_after=0.50)
+result = calc.auc(expected_auc=0.80)
 
 # Rules of thumb for logistic regression
 result = calc.rules_of_thumb("logistic_regression", num_predictors=5, prevalence=0.15, epv=10)
@@ -80,6 +97,61 @@ pip install -r requirements.txt   # Needed for advanced module + visualization
 ```
 
 For the 9-method engine and clinical calculator no dependencies are required (standard library only).
+`calculators/exact_methods.py` is also standard-library only; `advanced_sample_size.py` needs
+NumPy/SciPy for the exact noncentral-t and noncentral-F distributions.
+
+## Scientific Core (Exact / Reference Methods)
+
+The repo now implements the same scientific core as the Evidencia / Negida Handbook
+sample-size calculator (`https://sampsize.evidencia.ai`), which was reverse-engineered and
+verified in `audit/evidencia_reverse_engineering.md`. The Evidencia parity values and the
+key engine outputs are pinned by `tests/test_exact_core.py`.
+
+| Design | Method | Reference | Entry point |
+|---|---|---|---|
+| Single proportion (+FPC) | Cochran | Cochran | `single_proportion`, `cochran`, `finite_correction` |
+| Two proportions / cohort / RCT | Fleiss, allocation ratio, optional continuity correction | Fleiss 1981 | `power_analysis("two_sample_proportion")`, `cohort` |
+| Unmatched case-control | Fleiss via OR→p₁ | Fleiss 1981 | `case_control` |
+| Matched case-control | Dupont 1:M | Dupont 1988 | `matched_case_control` |
+| Paired cohort | Dupont paired binary | Dupont / StatsDirect | `paired_cohort` |
+| Survival | Schoenfeld events + accrual/follow-up | Schoenfeld 1983 | `survival_logrank`, `survival_time` |
+| Correlation | Fisher z with +3 | SampSize / Guenther | `correlation` |
+| Superiority (means) | Exact noncentral t; Julious/Guenther closed form | Julious 2004 | `ttest_independent`, `power_analysis`, `superiority_means` |
+| Superiority (proportions) | Fleiss | Fleiss 1981 | `power_analysis`, `chisquare` |
+| Non-inferiority | One-sided alpha, explicit deficit | Julious 2004; Chow 2008 | `noninferiority`, `noninferiority_binary`, `noninferiority_means` |
+| Equivalence | TOST power (parallel/crossover) | Julious 2004 | `equivalence_means`, `equivalence_binary` |
+| Single mean | CI precision | — | `single_mean`, `confidence_interval("mean")` |
+| Pre/post continuous | Paired t correction | Julious 2004 | `paired_mean`, `power_analysis("one_sample_t_test")` |
+| Pre/post categorical | McNemar | Connor 1987 | `mcnemar` |
+| >2 groups | Noncentral-F ANOVA or treatments-vs-control | Cohen 1988; SampSize | `anova`, `anova_control` |
+| Diagnostic accuracy | Buderer | Buderer 1996 | `diagnostic_accuracy` |
+| AUC | Hanley–McNeil | Hanley & McNeil 1982 | `auc` |
+
+Accuracy fixes included in this core:
+
+- Two-sample and paired t-tests now use the exact noncentral t when SciPy is installed, with
+  the Julious/Guenther correction as a no-dependency fallback (63→64 and 32→34 per group at
+  d=0.5, 80% power).
+- One-way ANOVA now uses the exact noncentral F (3 groups, f=0.40: 78→22 per group).
+- Survival now reports Schoenfeld events (HR=0.5: 33→66 total events) and the correct N.
+- Non-inferiority uses the explicit effective margin `M + delta` (a 2-unit deficit with
+  margin 5 now gives 175/group instead of 33).
+- The clinical module uses exact normal quantiles and honours `alpha` and `power`.
+
+The exact methods return the theoretical sample size (as Evidencia does). Apply the existing
+dropout wrapper for attrition: `adv.adjust_for_dropout(n, dropout_rate)` or the clinical
+module's `dropout_rate` argument.
+
+## Testing
+
+```bash
+pip install pytest
+python -m pytest tests -q
+```
+
+The suite checks 25 live Evidencia values, the exact noncentral-t/F and Schoenfeld
+references, the five fixes, and the new design methods. The independent
+reverse-engineering harness can be re-run with `python audit/compare_evidencia.py`.
 
 ## Tutorial
 

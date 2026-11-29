@@ -1,6 +1,11 @@
 import math
 from typing import Dict, Any, Optional
 
+try:  # package import (``from calculators.sample_size_calculator import ...``)
+    from . import exact_methods as exact
+except ImportError:  # direct script-style import
+    import exact_methods as exact
+
 def probit(p: float) -> float:
     if p <= 0 or p >= 1:
         raise ValueError("Probability must be between 0 and 1 exclusive.")
@@ -41,6 +46,36 @@ def get_z_beta(power: float) -> float:
         if abs(power - key) < 1e-4:
             return val
     return probit(power)
+
+
+def _try_exact_ttest(test_type: str, **kwargs):
+    """Use the SciPy-backed advanced engine for an exact noncentral-t solve.
+
+    The 9-method engine remains importable without SciPy; when SciPy is
+    available (it is in requirements.txt) this removes the small residual
+    error of the closed-form Julious/Guenther correction at large effect sizes.
+    """
+    try:
+        try:
+            from .advanced_sample_size import SampleSizeCalculator as _Advanced
+        except ImportError:
+            from advanced_sample_size import SampleSizeCalculator as _Advanced
+    except ImportError:
+        return None
+    try:
+        calc = _Advanced()
+        if test_type == "two_sample_t_test":
+            return calc.ttest_independent(
+                kwargs["d"], alpha=kwargs["alpha"], power=kwargs["power"],
+                ratio=kwargs["ratio"],
+            )
+        return calc.ttest_paired(
+            kwargs["d"], alpha=kwargs["alpha"], power=kwargs["power"]
+        )
+    except (RuntimeError, ValueError):
+        # Tiny effect sizes can exceed the search bound; fall back to the
+        # closed-form approximation rather than failing.
+        return None
 
 class SampleSizeCalculator:
     def cochran(self, p: float = 0.5, e: float = 0.05, confidence: float = 0.95) -> Dict[str, Any]:
@@ -130,15 +165,35 @@ class SampleSizeCalculator:
                 
             if cohens_d == 0:
                 raise ValueError("Effect size (Cohen's d) cannot be zero.")
-                
-            n_per_group = (2 * (z_alpha + z_beta)**2) / (cohens_d**2)
-            n_final = math.ceil(n_per_group)
-            total_n = n_final * 2
-            
-            formula_str = "n_per_group = 2 * (Z_alpha + Z_beta)^2 / d^2"
+
+            ratio = kwargs.get("ratio", 1.0)
+            if ratio is None or ratio <= 0:
+                raise ValueError("Allocation ratio 'ratio' must be greater than 0.")
+
+            # Julious/Guenther correction: matches the exact noncentral-t result
+            # for typical designs and is what the Evidencia/SampSize calculators use.
+            n_per_group_raw = (
+                ((1 + ratio) / ratio) * ((z_alpha + z_beta) ** 2) / (cohens_d ** 2)
+                + (z_alpha ** 2) / (2 * (1 + ratio))
+            )
+            exact_res = _try_exact_ttest(
+                "two_sample_t_test", d=cohens_d, alpha=alpha, power=power, ratio=ratio
+            )
+            if exact_res is not None:
+                n_final = exact_res["n1"]
+                n_group2 = exact_res["n2"]
+                total_n = exact_res["total"]
+                engine = "exact noncentral t"
+            else:
+                n_final = math.ceil(n_per_group_raw)
+                n_group2 = math.ceil(n_final * ratio)
+                total_n = n_final + n_group2
+                engine = "Julious/Guenther correction"
+
+            formula_str = "n1 = exact noncentral-t solve (or ((1+r)/r)*(Z_(alpha/2)+Z_beta)^2/d^2 + Z_(alpha/2)^2/(2(1+r)) without SciPy); n2 = r*n1"
             rationale = (
                 f"**Method**: Statistical Power Analysis (Two-Sample Independent t-test, Continuous Outcome).\n"
-                f"**Equation**: $n_{{\\text{{group}}}} = \\frac{{2 \\cdot (Z_{{\\alpha/2}} + Z_{{\\beta}})^2}}{{d^2}}$\n\n"
+                f"**Equation**: $n_1 = \\frac{{1+r}}{{r}}\\cdot\\frac{{(Z_{{\\alpha/2}} + Z_{{\\beta}})^2}}{{d^2}} + \\frac{{Z_{{\\alpha/2}}^2}}{{2(1+r)}}$ (with $n_2 = r\\,n_1$).\n\n"
                 f"**Calculation Steps**:\n"
                 f"1. Significance level $\\alpha$ is set to {alpha} (two-sided), yielding $Z_{{\\alpha/2}} = {z_alpha:.4f}$.\n"
                 f"2. Statistical power is set to {power * 100}% (type II error $\\beta = {1-power:.2f}$), yielding $Z_{{\\beta}} = {z_beta:.4f}$.\n"
@@ -149,9 +204,14 @@ class SampleSizeCalculator:
             else:
                 rationale += "."
             rationale += (
-                f"\n4. Substituting these values into the two-sample comparison formula:\n"
-                f"   $$n_{{\\text{{group}}}} = \\frac{{2 \\cdot ({z_alpha:.4f} + {z_beta:.4f})^2}}{{{cohens_d:.4f}^2}} = \\frac{{2 \\cdot ({z_alpha + z_beta:.4f})^2}}{{{cohens_d**2:.6f}}} = \\frac{{2 \\cdot {(z_alpha + z_beta)**2:.4f}}}{{{cohens_d**2:.6f}}} = {n_per_group:.4f}$$\n"
-                f"5. Rounding up to the nearest integer yields **{n_final}** participants per group, for a total study sample size of **{total_n}** (2 groups).\n\n"
+                f"\n4. Allocation ratio (group 2 per group 1) is $r = {ratio}$; the correction term is "
+                f"$Z_{{\\alpha/2}}^2/(2(1+r)) = {z_alpha**2/(2*(1+ratio)):.4f}$.\n"
+                f"5. The closed-form correction is $n_1 = {n_per_group_raw:.4f}$; using the **{engine}** solve gives "
+                f"**{n_final}** participants in group 1 and **{n_group2}** in group 2 (total **{total_n}**).\n\n"
+                f"*Why the extra term*: the two-group normal approximation slightly under-states n because the t distribution has "
+                f"heavier tails at small n. When SciPy is installed the exact noncentral-t solve is used; without SciPy the "
+                f"Julious/Guenther correction is applied (for r = 1 it adds $Z_{{\\alpha/2}}^2/4$, e.g. 63 -> 64 per group at "
+                f"d = 0.5, 80% power).\n\n"
                 f"**Clinical Context**: This calculation determines the sample size required to detect a clinically meaningful "
                 f"difference in a continuous biomarker or outcome (e.g., blood pressure, HbA1c reduction) between an active intervention "
                 f"group and a control group, minimizing both false-positive (Type I) and false-negative (Type II) rates."
@@ -160,8 +220,11 @@ class SampleSizeCalculator:
                 "method": "Statistical Power Analysis (Two-Sample Independent t-test)",
                 "sample_size": total_n,
                 "sample_size_per_group": n_final,
+                "sample_size_group2": n_group2,
+                "ratio": ratio,
+                "correction": engine,
                 "formula": formula_str,
-                "parameters": {"alpha": alpha, "power": power, "cohens_d": round(cohens_d, 4), "z_alpha": round(z_alpha, 4), "z_beta": round(z_beta, 4)},
+                "parameters": {"alpha": alpha, "power": power, "cohens_d": round(cohens_d, 4), "ratio": ratio, "z_alpha": round(z_alpha, 4), "z_beta": round(z_beta, 4)},
                 "rationale": rationale
             }
             
@@ -176,27 +239,41 @@ class SampleSizeCalculator:
                 cohens_d = abs(mean_diff) / sd
             else:
                 cohens_d = abs(cohens_d)
-                
-            n = ((z_alpha + z_beta)**2) / (cohens_d**2)
-            n_final = math.ceil(n)
+
+            if cohens_d == 0:
+                raise ValueError("Effect size (Cohen's d) cannot be zero.")
+
+            n = ((z_alpha + z_beta)**2) / (cohens_d**2) + (z_alpha**2) / 2
+            exact_res = _try_exact_ttest(
+                "one_sample_t_test", d=cohens_d, alpha=alpha, power=power
+            )
+            if exact_res is not None:
+                n_final = exact_res["n"]
+                engine = "exact noncentral t"
+            else:
+                n_final = math.ceil(n)
+                engine = "Julious/Guenther correction"
             
-            formula_str = "n = (Z_alpha + Z_beta)^2 / d^2"
+            formula_str = "n = exact noncentral-t solve (or (Z_(alpha/2)+Z_beta)^2/d^2 + Z_(alpha/2)^2/2 without SciPy)"
             rationale = (
                 f"**Method**: Statistical Power Analysis (One-Sample / Paired t-test).\n"
-                f"**Equation**: $n = \\frac{{(Z_{{\\alpha/2}} + Z_{{\\beta}})^2}}{{d^2}}$\n\n"
+                f"**Equation**: $n = \\frac{{(Z_{{\\alpha/2}} + Z_{{\\beta}})^2}}{{d^2}} + \\frac{{Z_{{\\alpha/2}}^2}}{{2}}$\n\n"
                 f"**Calculation Steps**:\n"
                 f"1. Significance level $\\alpha$ is set to {alpha} (two-sided), yielding $Z_{{\\alpha/2}} = {z_alpha:.4f}$.\n"
                 f"2. Statistical power is set to {power * 100}%, yielding $Z_{{\\beta}} = {z_beta:.4f}$.\n"
                 f"3. Effect size (Cohen's $d$ or paired difference ratio) is $d = {cohens_d:.4f}$.\n"
-                f"4. Substituting into the formula:\n"
-                f"   $$n = \\frac{{({z_alpha:.4f} + {z_beta:.4f})^2}}{{{cohens_d:.4f}^2}} = {n:.4f}$$\n"
-                f"5. Rounding up to the nearest integer yields a final sample size of **{n_final}** participants.\n\n"
+                f"4. The Julious/Guenther correction adds $Z_{{\\alpha/2}}^2/2 = {z_alpha**2/2:.4f}$.\n"
+                f"5. The closed-form correction gives $n = {n:.4f}$; using the **{engine}** solve gives **{n_final}** participants.\n\n"
+                f"*Why the extra term*: the plain normal approximation under-powers small paired studies. When SciPy is installed "
+                f"the exact noncentral-t solve is used; without SciPy the Julious/Guenther correction is applied (e.g. 32 -> 34 "
+                f"for d = 0.5 at 80% power).\n\n"
                 f"**Clinical Context**: Paired/one-sample testing is used for pre-test vs. post-test designs in a single cohort, "
                 f"or when comparing clinical results from a single treated cohort directly against a validated historical standard mean."
             )
             return {
                 "method": "Statistical Power Analysis (One-Sample/Paired t-test)",
                 "sample_size": n_final,
+                "correction": engine,
                 "formula": formula_str,
                 "parameters": {"alpha": alpha, "power": power, "cohens_d": round(cohens_d, 4)},
                 "rationale": rationale
@@ -208,40 +285,54 @@ class SampleSizeCalculator:
             if p1 is None or p2 is None or not (0 < p1 < 1) or not (0 < p2 < 1):
                 raise ValueError("For two-sample proportion test, provide 'p1' and 'p2' between 0 and 1.")
             
-            p_bar = (p1 + p2) / 2
-            numerator = (z_alpha * math.sqrt(2 * p_bar * (1 - p_bar)) + z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2)))**2
-            denominator = (p1 - p2)**2
-            
-            if denominator == 0:
-                raise ValueError("Proportions p1 and p2 must be different.")
-                
-            n_per_group = numerator / denominator
-            n_final = math.ceil(n_per_group)
-            total_n = n_final * 2
-            
-            formula_str = "n_per_group = (Z_alpha*sqrt(2*p_bar*(1-p_bar)) + Z_beta*sqrt(p1(1-p1) + p2(1-p2)))^2 / (p1 - p2)^2"
+            ratio = kwargs.get("ratio", 1.0)
+            cc = bool(kwargs.get("continuity_correction", False))
+            res = exact.two_proportions(p1, p2, ratio=ratio, power=power, alpha=alpha,
+                                        continuity_correction=cc)
+            n_final = res["n1"]
+            total_n = res["total"]
+            p_bar = res["p_bar"]
+
+            formula_str = res["formula"]
             rationale = (
-                f"**Method**: Statistical Power Analysis (Two-Sample Proportions / Comparison of Two Proportions).\n"
-                f"**Equation**: $n_{{\\text{{group}}}} = \\frac{{\\left(Z_{{\\alpha/2}}\\sqrt{{2\\bar{{p}}(1-\\bar{{p}})}} + Z_{{\\beta}}\\sqrt{{p_1(1-p_1) + p_2(1-p_2)}}\\right)^2}}{{(p_1 - p_2)^2}}$\n\n"
+                f"**Method**: Statistical Power Analysis (Two-Sample Proportions / Fleiss).\n"
+                f"**Equation**: $n_1 = \\frac{{\\left(Z_{{\\alpha/2}}\\sqrt{{(1+1/r)\\bar{{p}}(1-\\bar{{p}})}} + "
+                f"Z_{{\\beta}}\\sqrt{{p_1(1-p_1) + p_0(1-p_0)/r}}\\right)^2}}{{(p_1 - p_0)^2}}$, with $n_0 = r\\,n_1$ "
+                f"and $\\bar{{p}} = (p_1 + r\\,p_0)/(1+r)$.\n\n"
                 f"**Calculation Steps**:\n"
-                f"1. Significance level $\\alpha$ is set to {alpha} (two-sided), yielding $Z_{{\\alpha/2}} = {z_alpha:.4f}$.\n"
-                f"2. Statistical power is set to {power * 100}%, yielding $Z_{{\\beta}} = {z_beta:.4f}$.\n"
-                f"3. Anticipated proportions are $p_1 = {p1}$ (group 1) and $p_2 = {p2}$ (group 2). The pooled proportion $\\bar{{p}} = {p_bar:.4f}$.\n"
-                f"4. Substituting into the formula:\n"
-                f"   - Standard error component: $Z_{{\\alpha/2}}\\sqrt{{2\\bar{{p}}(1-\\bar{{p}})}} = {z_alpha:.4f} \\times \\sqrt{{2 \\times {p_bar} \\times (1 - {p_bar})}} = {z_alpha * math.sqrt(2 * p_bar * (1 - p_bar)):.4f}$\n"
-                f"   - Power component: $Z_{{\\beta}}\\sqrt{{p_1(1-p_1) + p_2(1-p_2)}} = {z_beta:.4f} \\times \\sqrt{{{p1}(1-{p1}) + {p2}(1-{p2})}} = {z_beta * math.sqrt(p1*(1-p1) + p2*(1-p2)):.4f}$\n"
-                f"   - Numerator: $({z_alpha * math.sqrt(2 * p_bar * (1 - p_bar)):.4f} + {z_beta * math.sqrt(p1*(1-p1) + p2*(1-p2)):.4f})^2 = {numerator:.4f}$\n"
-                f"   - Denominator: $({p1} - {p2})^2 = {denominator:.6f}$\n"
-                f"   - $n_{{\\text{{group}}}} = {numerator:.4f} / {denominator:.6f} = {n_per_group:.4f}$\n"
-                f"5. Rounding up to the nearest integer yields **{n_final}** participants per group, for a total sample size of **{total_n}** (2 groups).\n\n"
-                f"**Clinical Context**: Standard sample size formula for comparing event rates or treatment responses between two groups in randomized clinical trials (RCTs) or comparative cohort studies (e.g., comparing cure rates, mortality rates, or side-effect incidences)."
+                f"1. Significance level $\\alpha$ = {alpha} (two-sided), $Z_{{\\alpha/2}} = {z_alpha:.4f}$.\n"
+                f"2. Power = {power * 100}%, $Z_{{\\beta}} = {z_beta:.4f}$.\n"
+                f"3. Proportions $p_1 = {p1}$ and $p_0 = {p2}$; allocation ratio $r = {ratio}$; pooled $\\bar{{p}} = {p_bar:.4f}$.\n"
+                f"4. The uncorrected requirement is $n_1 = {res['n1_raw']:.4f}$, so **{n_final}** in group 1 and "
+                f"**{res['n0']}** in group 0 (total **{total_n}**).\n"
+            )
+            if cc:
+                rationale += (
+                    f"5. Fleiss continuity correction: **{res['n1_cc']}** + **{res['n0_cc']}** = "
+                    f"**{res['total_cc']}** (use this when the analysis will use a corrected chi-square or Fisher's exact test).\n\n"
+                )
+            else:
+                rationale += (
+                    "5. No continuity correction was requested. Add `continuity_correction=True` if the analysis will use "
+                    "a corrected chi-square or Fisher's exact test (this typically adds 2-4 participants per group).\n\n"
+                )
+            rationale += (
+                f"**Clinical Context**: Standard sample size formula for comparing event rates or treatment responses between two "
+                f"groups in randomized clinical trials (RCTs), cohort studies (risk ratio), or unmatched case-control studies "
+                f"(odds ratio; use `case_control` to convert an OR into $p_1$)."
             )
             return {
-                "method": "Statistical Power Analysis (Two-Sample Proportions)",
+                "method": "Statistical Power Analysis (Two-Sample Proportions / Fleiss)",
                 "sample_size": total_n,
                 "sample_size_per_group": n_final,
+                "sample_size_control": res["n0"],
+                "sample_size_per_group_cc": res["n1_cc"],
+                "sample_size_cc": res["total_cc"],
+                "ratio": ratio,
+                "continuity_correction": cc,
                 "formula": formula_str,
-                "parameters": {"alpha": alpha, "power": power, "p1": p1, "p2": p2},
+                "parameters": {"alpha": alpha, "power": power, "p1": p1, "p2": p2,
+                               "ratio": ratio, "continuity_correction": cc},
                 "rationale": rationale
             }
             
@@ -789,3 +880,86 @@ class SampleSizeCalculator:
             "parameters": {"num_groups": num_groups, "num_blocks": num_blocks, "treatment_df": t_df, "block_df": b_df},
             "rationale": ""
         }
+
+    # ------------------------------------------------------------------
+    # Exact / reference methods (Evidencia / Negida Handbook scientific core)
+    # ------------------------------------------------------------------
+    def single_proportion(self, p: float, margin: float, confidence: float = 0.95,
+                          population: Optional[int] = None, fpc: bool = True) -> Dict[str, Any]:
+        """Cochran single proportion with optional finite-population correction."""
+        return exact.single_proportion(p, margin, confidence, population, fpc)
+
+    def case_control(self, odds_ratio: float, p0: float, **kwargs) -> Dict[str, Any]:
+        """Unmatched case-control study from an odds ratio (Fleiss)."""
+        return exact.case_control_from_or(odds_ratio, p0, **kwargs)
+
+    def cohort(self, risk_ratio: float, p0: float, **kwargs) -> Dict[str, Any]:
+        """Two-group cohort/RCT from a risk ratio (Fleiss)."""
+        return exact.cohort_from_rr(risk_ratio, p0, **kwargs)
+
+    def matched_case_control(self, odds_ratio: float, p0: float, **kwargs) -> Dict[str, Any]:
+        """Dupont (1988) 1:M matched case-control design."""
+        return exact.matched_case_control(odds_ratio, p0, **kwargs)
+
+    def paired_cohort(self, p1: float, p0: float, **kwargs) -> Dict[str, Any]:
+        """Dupont paired-cohort design for a binary outcome."""
+        return exact.paired_cohort(p1, p0, **kwargs)
+
+    def survival_time(self, median_experimental: float, median_control: float,
+                      **kwargs) -> Dict[str, Any]:
+        """Schoenfeld log-rank with accrual and follow-up (exponential survival)."""
+        return exact.survival_time(median_experimental, median_control, **kwargs)
+
+    def correlation(self, r: float, r0: float = 0.0, **kwargs) -> Dict[str, Any]:
+        """Fisher-z sample size for a correlation coefficient."""
+        return exact.correlation(r, r0, **kwargs)
+
+    def superiority_means(self, mean1: float, mean2: float, sd1: float,
+                          sd2: Optional[float] = None, **kwargs) -> Dict[str, Any]:
+        """Two independent means with the Julious/Guenther correction."""
+        return exact.superiority_means(mean1, mean2, sd1, sd2, **kwargs)
+
+    def noninferiority_binary(self, p_new: float, p_standard: float, margin: float,
+                              harmful: bool = True, **kwargs) -> Dict[str, Any]:
+        """Non-inferiority trial with a binary outcome (one-sided alpha)."""
+        return exact.noninferiority_binary(p_new, p_standard, margin, harmful, **kwargs)
+
+    def noninferiority_means(self, diff: float, sd: float, margin: float,
+                             higher_better: bool = True, **kwargs) -> Dict[str, Any]:
+        """Non-inferiority trial with a continuous outcome (one-sided alpha)."""
+        return exact.noninferiority_means(diff, sd, margin, higher_better, **kwargs)
+
+    def equivalence_means(self, diff: float, sd: float, margin: float,
+                          **kwargs) -> Dict[str, Any]:
+        """TOST equivalence for means (parallel or crossover)."""
+        return exact.equivalence_means(diff, sd, margin, **kwargs)
+
+    def equivalence_binary(self, p1: float, p2: float, margin: float,
+                           **kwargs) -> Dict[str, Any]:
+        """TOST equivalence for two proportions (parallel or crossover)."""
+        return exact.equivalence_binary(p1, p2, margin, **kwargs)
+
+    def single_mean(self, sd: float, margin: float, confidence: float = 0.95) -> Dict[str, Any]:
+        """Sample size to estimate a mean with a given margin of error."""
+        return exact.single_mean(sd, margin, confidence)
+
+    def paired_mean(self, mean_diff: float, sd_diff: float, **kwargs) -> Dict[str, Any]:
+        """Paired/one-sample t test with the Julious/Guenther correction."""
+        return exact.paired_mean(mean_diff, sd_diff, **kwargs)
+
+    def mcnemar(self, p_before: float, p_after: float, **kwargs) -> Dict[str, Any]:
+        """McNemar paired proportions (Connor 1987)."""
+        return exact.mcnemar(p_before, p_after, **kwargs)
+
+    def diagnostic_accuracy(self, value: float, prevalence: float, margin: float,
+                            alpha: float = 0.05, metric: str = "sensitivity") -> Dict[str, Any]:
+        """Buderer (1996) sensitivity/specificity sample size."""
+        return exact.diagnostic_accuracy(value, prevalence, margin, alpha, metric)
+
+    def auc(self, expected_auc: float, null_auc: float = 0.5, **kwargs) -> Dict[str, Any]:
+        """Hanley-McNeil AUC sample size."""
+        return exact.auc(expected_auc, null_auc, **kwargs)
+
+    def anova_control(self, effect_size_d: float, num_groups: int, **kwargs) -> Dict[str, Any]:
+        """g treatments vs a control, square-root allocation (SampSize rule)."""
+        return exact.anova_control(effect_size_d, num_groups, **kwargs)

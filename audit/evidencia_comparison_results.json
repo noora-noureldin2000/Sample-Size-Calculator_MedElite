@@ -1,0 +1,465 @@
+{
+  "port_matches_site": true,
+  "port_check": [
+    {
+      "case": "S1 single proportion",
+      "port": 192,
+      "site": 192,
+      "match": true
+    },
+    {
+      "case": "S2 case-control",
+      "port": 15,
+      "site": 15,
+      "match": true
+    },
+    {
+      "case": "S2 continuity",
+      "port": 19,
+      "site": 19,
+      "match": true
+    },
+    {
+      "case": "S3 cohort",
+      "port": 123,
+      "site": 123,
+      "match": true
+    },
+    {
+      "case": "S3 continuity",
+      "port": 138,
+      "site": 138,
+      "match": true
+    },
+    {
+      "case": "S4 matched CC",
+      "port": 112,
+      "site": 112,
+      "match": true
+    },
+    {
+      "case": "S5 paired cohort",
+      "port": 1961,
+      "site": 1961,
+      "match": true
+    },
+    {
+      "case": "S6 survival",
+      "port": 522,
+      "site": 522,
+      "match": true
+    },
+    {
+      "case": "S7 correlation",
+      "port": 46,
+      "site": 46,
+      "match": true
+    },
+    {
+      "case": "S8 superiority",
+      "port": 57,
+      "site": 57,
+      "match": true
+    },
+    {
+      "case": "S9 NI binary",
+      "port": 78,
+      "site": 78,
+      "match": true
+    },
+    {
+      "case": "S10 equivalence",
+      "port": 87,
+      "site": 87,
+      "match": true
+    },
+    {
+      "case": "SS1 single mean",
+      "port": 97,
+      "site": 97,
+      "match": true
+    },
+    {
+      "case": "SS2 paired",
+      "port": 34,
+      "site": 34,
+      "match": true
+    },
+    {
+      "case": "SS3 McNemar",
+      "port": 96,
+      "site": 96,
+      "match": true
+    },
+    {
+      "case": "SS5 3 groups",
+      "port": 120,
+      "site": 120,
+      "match": true
+    },
+    {
+      "case": "SS6 dx accuracy",
+      "port": 1383,
+      "site": 1383,
+      "match": true
+    },
+    {
+      "case": "SS7 AUC",
+      "port": 13,
+      "site": 13,
+      "match": true
+    },
+    {
+      "case": "S1 alt p=.30 d=.04 N=7439",
+      "port": 473,
+      "site": 473,
+      "match": true
+    },
+    {
+      "case": "S1 alt FPC raw",
+      "port": 505,
+      "site": 505,
+      "match": true
+    },
+    {
+      "case": "S3 alt .2/.1 r=2",
+      "port": 195,
+      "site": 195,
+      "match": true
+    },
+    {
+      "case": "S3 alt control arm",
+      "port": 390,
+      "site": 390,
+      "match": true
+    },
+    {
+      "case": "S3 alt CC",
+      "port": 210,
+      "site": 210,
+      "match": true
+    },
+    {
+      "case": "S8 alt d=.8 power .90",
+      "port": 34,
+      "site": 34,
+      "match": true
+    },
+    {
+      "case": "S8 alt binary .3/.5",
+      "port": 124,
+      "site": 124,
+      "match": true
+    },
+    {
+      "case": "S6 alt 10/5 A=1 F=2",
+      "port": 213,
+      "site": 213,
+      "match": true
+    },
+    {
+      "case": "S6 alt events",
+      "port": 88,
+      "site": 88,
+      "match": true
+    },
+    {
+      "case": "SS5 ANOVA f=.25 (site 53/group)",
+      "port": 53,
+      "site": 53,
+      "match": true
+    },
+    {
+      "case": "SS5 ANOVA f=.40 (site 22/group)",
+      "port": 22,
+      "site": 22,
+      "match": true
+    }
+  ],
+  "comparison": [
+    {
+      "family": "two-sample t, d=0.2",
+      "repo": 394,
+      "evidencia": 394,
+      "exact": 394,
+      "note": ""
+    },
+    {
+      "family": "two-sample t, d=0.5",
+      "repo": 64,
+      "evidencia": 64,
+      "exact": 64,
+      "note": ""
+    },
+    {
+      "family": "two-sample t, d=0.8",
+      "repo": 26,
+      "evidencia": 26,
+      "exact": 26,
+      "note": ""
+    },
+    {
+      "family": "two-sample t, d=1.0",
+      "repo": 17,
+      "evidencia": 17,
+      "exact": 17,
+      "note": ""
+    },
+    {
+      "family": "paired t, d=0.2",
+      "repo": 199,
+      "evidencia": 199,
+      "exact": 199,
+      "note": ""
+    },
+    {
+      "family": "paired t, d=0.5",
+      "repo": 34,
+      "evidencia": 34,
+      "exact": 34,
+      "note": ""
+    },
+    {
+      "family": "paired t, d=0.8",
+      "repo": 15,
+      "evidencia": 15,
+      "exact": 15,
+      "note": ""
+    },
+    {
+      "family": "paired t, d=1.0",
+      "repo": 10,
+      "evidencia": 10,
+      "exact": 10,
+      "note": ""
+    },
+    {
+      "family": "single prop p=0.5 e=0.05",
+      "repo": 385,
+      "evidencia": 385,
+      "exact": 385,
+      "note": ""
+    },
+    {
+      "family": "single prop p=0.151 e=0.05",
+      "repo": 197,
+      "evidencia": 197,
+      "exact": 197,
+      "note": ""
+    },
+    {
+      "family": "single prop p=0.2 e=0.03",
+      "repo": 683,
+      "evidencia": 683,
+      "exact": 683,
+      "note": ""
+    },
+    {
+      "family": "single prop + FPC (p=.151,N=7439)",
+      "repo": 192,
+      "evidencia": 192,
+      "exact": 192,
+      "note": ""
+    },
+    {
+      "family": "two prop 0.766 vs 0.2",
+      "repo": 15,
+      "evidencia": 15,
+      "exact": null,
+      "note": "exact = Fleiss closed form (same formula)"
+    },
+    {
+      "family": "two prop 0.18 vs 0.049",
+      "repo": 123,
+      "evidencia": 123,
+      "exact": null,
+      "note": "exact = Fleiss closed form (same formula)"
+    },
+    {
+      "family": "two prop 0.6 vs 0.4",
+      "repo": 97,
+      "evidencia": 97,
+      "exact": null,
+      "note": "exact = Fleiss closed form (same formula)"
+    },
+    {
+      "family": "dx accuracy sens .90 prev .10",
+      "repo": 1383,
+      "evidencia": 1383,
+      "exact": null,
+      "note": "exact = Buderer formula (same formula)"
+    },
+    {
+      "family": "survival HR=0.5 (total events)",
+      "repo": 66,
+      "evidencia": null,
+      "exact": 66,
+      "note": "Schoenfeld total events"
+    },
+    {
+      "family": "survival HR=0.5 (total N)",
+      "repo": 132,
+      "evidencia": null,
+      "exact": 132,
+      "note": "N when 50% of subjects have an event"
+    },
+    {
+      "family": "ANOVA 3 groups f=0.25",
+      "repo": 53,
+      "evidencia": 53,
+      "exact": 53,
+      "note": "Evidencia one-way F mode; exact = noncentral F"
+    },
+    {
+      "family": "ANOVA 3 groups f=0.4",
+      "repo": 22,
+      "evidencia": 22,
+      "exact": 22,
+      "note": "Evidencia one-way F mode; exact = noncentral F"
+    },
+    {
+      "family": "ANOVA 3 groups f=0.5",
+      "repo": 14,
+      "evidencia": 14,
+      "exact": 14,
+      "note": "Evidencia one-way F mode; exact = noncentral F"
+    },
+    {
+      "family": "cohort 0.15 vs 0.05",
+      "repo": 141,
+      "evidencia": 141,
+      "exact": null,
+      "note": ""
+    }
+  ],
+  "post_fix": {
+    "two_sample_t_at_own_n": {
+      "0.2": {
+        "repo_n": 394,
+        "exact_n": 394,
+        "achieved_power": 0.8006
+      },
+      "0.5": {
+        "repo_n": 64,
+        "exact_n": 64,
+        "achieved_power": 0.8015
+      },
+      "0.8": {
+        "repo_n": 26,
+        "exact_n": 26,
+        "achieved_power": 0.8075
+      },
+      "1.0": {
+        "repo_n": 17,
+        "exact_n": 17,
+        "achieved_power": 0.807
+      }
+    },
+    "paired_t_at_own_n": {
+      "0.2": {
+        "repo_n": 199,
+        "exact_n": 199,
+        "achieved_power": 0.8017
+      },
+      "0.5": {
+        "repo_n": 34,
+        "exact_n": 34,
+        "achieved_power": 0.8078
+      },
+      "0.8": {
+        "repo_n": 15,
+        "exact_n": 15,
+        "achieved_power": 0.8213
+      },
+      "1.0": {
+        "repo_n": 10,
+        "exact_n": 10,
+        "achieved_power": 0.8031
+      }
+    },
+    "anova_at_own_n": {
+      "0.25": {
+        "repo_n_per_group": 53,
+        "exact_n_per_group": 53,
+        "achieved_power_with_3_groups": 0.8049
+      },
+      "0.4": {
+        "repo_n_per_group": 22,
+        "exact_n_per_group": 22,
+        "achieved_power_with_3_groups": 0.8181
+      },
+      "0.5": {
+        "repo_n_per_group": 14,
+        "exact_n_per_group": 14,
+        "achieved_power_with_3_groups": 0.8034
+      }
+    },
+    "survival_logrank_HR0.5": {
+      "p_event_0.5": {
+        "events_per_group": 33,
+        "total_events": 66,
+        "events_required": 66,
+        "n_exp": 66,
+        "n_control": 66,
+        "n_per_group": 66,
+        "total_n": 132,
+        "hazard_ratio": 0.5,
+        "p_event": 0.5,
+        "ratio": 1.0,
+        "method": "Schoenfeld log-rank",
+        "note": "Schoenfeld total events d = (1+r)^2/r * (z(1-a/2)+z(1-b))^2 / ln(HR)^2; N = ceil(d / p_event).  For accrual/follow-up event probabilities use survival_time()."
+      },
+      "p_event_0.3": {
+        "events_per_group": 33,
+        "total_events": 66,
+        "events_required": 66,
+        "n_exp": 110,
+        "n_control": 110,
+        "n_per_group": 110,
+        "total_n": 220,
+        "hazard_ratio": 0.5,
+        "p_event": 0.3,
+        "ratio": 1.0,
+        "method": "Schoenfeld log-rank",
+        "note": "Schoenfeld total events d = (1+r)^2/r * (z(1-a/2)+z(1-b))^2 / ln(HR)^2; N = ceil(d / p_event).  For accrual/follow-up event probabilities use survival_time()."
+      },
+      "schoenfeld_total_events": 66,
+      "schoenfeld_total_n_when_50pct_events": 132
+    },
+    "noninferiority_delta_handling": {
+      "delta_0_margin_5": {
+        "n_per_group": 63,
+        "total": 126,
+        "delta": 0,
+        "margin": 5,
+        "effective_margin": 5,
+        "method": "Non-inferiority, continuous (one-sided)",
+        "note": "n = (z(1-a)+z(1-b))^2 * 2*sigma^2 / (margin + delta)^2, one-sided alpha."
+      },
+      "delta_minus2_margin_5": {
+        "n_per_group": 175,
+        "total": 350,
+        "delta": -2,
+        "margin": 5,
+        "effective_margin": 3,
+        "method": "Non-inferiority, continuous (one-sided)",
+        "note": "n = (z(1-a)+z(1-b))^2 * 2*sigma^2 / (margin + delta)^2, one-sided alpha."
+      },
+      "correct_n_per_group_for_deficit_2_margin_5": 175
+    },
+    "clinical_alpha_and_power": {
+      "cohort_alpha_0.05": 141,
+      "cohort_alpha_0.01": 209,
+      "cohort_power_0.95": 231,
+      "evidencia_fleiss_alpha_0.01": 209
+    }
+  },
+  "checks": {
+    "port_matches_site": true,
+    "t_tests_match_exact": true,
+    "anova_matches_exact": true,
+    "survival_matches_schoenfeld": true,
+    "noninferiority_matches_exact": true,
+    "clinical_alpha_respected": true
+  }
+}

@@ -111,7 +111,7 @@ The AI will ask you 5–8 simple questions, one at a time. Answer each based on 
 
 **AI**: What is the BASELINE value in your control group?
 
-**You**: 35% — from a 2022 study on clomiphene in a similar population.
+**You**: 20% — from a 2022 study on clomiphene in a similar population.
 
 ... and so on until the AI produces your final paragraph.
 
@@ -119,7 +119,7 @@ The AI will ask you 5–8 simple questions, one at a time. Answer each based on 
 
 ## Part 3: Understanding the Calculator Methods
 
-This repo has 3 calculators. The AI will pick the right one automatically, but here is when each is used:
+This repo has 4 calculators. The AI will pick the right one automatically, but here is when each is used:
 
 ### Calculator 1: `sample_size_calculator.py` (9 methods, no install needed)
 
@@ -158,6 +158,24 @@ This repo has 3 calculators. The AI will pick the right one automatically, but h
 | Non-inferiority | Proving new treatment is "not worse" than standard |
 | **RM-ANOVA** | Repeated measurements over time (NEW — added July 2026) |
 
+### Calculator 4: `exact_methods.py` (no install needed — the Evidencia / Handbook core)
+
+| Method | When to Use |
+|--------|-------------|
+| Unmatched case-control (`case_control`) | Case-control study with an expected odds ratio |
+| Matched case-control (`matched_case_control`) | Individually matched cases and controls (Dupont) |
+| Paired cohort (`paired_cohort`) | Matched/paired cohort with a binary outcome |
+| Survival with accrual (`survival_time`) | Time-to-event trial with accrual and follow-up windows |
+| Correlation (`correlation`) | Estimating or testing a correlation coefficient |
+| Equivalence (`equivalence_means`, `equivalence_binary`) | TOST equivalence trial |
+| McNemar (`mcnemar`) | Single-arm pre/post binary outcome |
+| Diagnostic AUC (`auc`) | Biomarker study using the area under the ROC curve |
+| Single mean (`single_mean`) | Descriptive study estimating a mean to a precision |
+| Treatments vs control (`anova_control`) | Several treatment arms compared with one control |
+
+All formulas, references and the exact values are listed in `README.md` and pinned by
+`tests/test_exact_core.py`.
+
 ---
 
 ## Part 4: How to Report Sample Size in Your Thesis
@@ -166,11 +184,11 @@ This is the paragraph that goes in your **Methods** section. The AI will write i
 
 ### Template for Binary Outcome (Two Groups)
 
-> "Sample size was calculated to detect a **15%** difference in **live birth rate at 12 months** between the tamoxifen and clomiphene groups, assuming **35%** in the control group, a two-sided alpha of **0.05**, and **80%** power. Using the two-sample proportion formula, this required **121** participants per group (**242** total). The 15% absolute difference was based on a previous phase II trial by Smith et al. (2023) that reported a 48% live birth rate with tamoxifen vs 33% with clomiphene. Accounting for **20%** anticipated attrition, we planned to enroll **152** participants per group (**304** total)."
+> "Sample size was calculated to detect a **15 percentage-point** difference in **live birth rate at 12 months** between the tamoxifen and clomiphene groups, assuming **20%** in the control group and **35%** in the treatment group, a two-sided alpha of **0.05**, and **80%** power. Using the Fleiss two-sample proportion formula, this required **138** participants per group (**276** total). The 15-point difference was based on a previous phase II trial by Smith et al. (2023) that reported a 35% live birth rate with tamoxifen vs 20% with clomiphene. Accounting for **20%** anticipated attrition, we planned to enroll **173** participants per group (**346** total)."
 
 ### Template for Continuous Outcome (Two Groups)
 
-> "Sample size was calculated to detect a **10 mg/dL** difference in **LDL cholesterol** between the treatment and placebo groups, assuming a baseline mean of **160 mg/dL** (SD **30 mg/dL**) in the control group (effect size = Cohen's **d = 0.33**), a two-sided alpha of **0.05**, and **80%** power. Using the two-sample t-test formula, this required **144** participants per group (**288** total). The standard deviation was derived from a prior study by Jones et al. (2022). Accounting for **15%** anticipated attrition, we planned to enroll **170** participants per group (**340** total)."
+> "Sample size was calculated to detect a **10 mg/dL** difference in **LDL cholesterol** between the treatment and placebo groups, assuming a baseline mean of **160 mg/dL** (SD **30 mg/dL**) in the control group (effect size = Cohen's **d = 0.33**), a two-sided alpha of **0.05**, and **80%** power. Using the two-sample t-test formula with the Julious/Guenther correction (equivalent to the exact noncentral-t result), this required **146** participants per group (**292** total). The standard deviation was derived from a prior study by Jones et al. (2022). Accounting for **15%** anticipated attrition, we planned to enroll **172** participants per group (**344** total)."
 
 ### Checklist Before Finalizing
 

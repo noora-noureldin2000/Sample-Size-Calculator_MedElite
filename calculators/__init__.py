@@ -1,3 +1,4 @@
+from . import exact_methods
 from .sample_size_calculator import SampleSizeCalculator
 from .clinical_sample_size import calculate_sample_size, SampleSizeCalculator as ClinicalCalculator, SampleSizeParams
 
@@ -12,6 +13,7 @@ except ImportError:
     pass
 
 __all__ = [
+    "exact_methods",
     "SampleSizeCalculator",
     "ClinicalCalculator",
     "AdvancedCalculator",

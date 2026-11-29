@@ -69,11 +69,15 @@ def power_ttest(effect_size, n_per_group, alpha=0.05):
 
 #### Sample Size Formula (Two-Sample T-Test)
 ```python
-def sample_size_ttest(effect_size, power=0.8, alpha=0.05):
+def sample_size_ttest(effect_size, power=0.8, alpha=0.05, ratio=1.0):
+    """Julious/Guenther correction (matches the exact noncentral-t result
+    for typical designs).  For an exact solve use
+    calculators.advanced_sample_size.SampleSizeCalculator.ttest_independent."""
     z_alpha = stats.norm.ppf(1 - alpha/2)
     z_beta = stats.norm.ppf(power)
-    n = 2 * ((z_alpha + z_beta) / effect_size) ** 2
-    return int(np.ceil(n))
+    n1 = ((1 + ratio) / ratio) * ((z_alpha + z_beta) / effect_size) ** 2 \
+        + z_alpha**2 / (2 * (1 + ratio))
+    return int(np.ceil(n1)), int(np.ceil(np.ceil(n1) * ratio))
 ```
 
 ### 2.2 Simulation Approach
@@ -246,11 +250,17 @@ def fdr_adjusted_sample_size(n_original, n_tests, alpha=0.05):
 
 ```python
 def sample_size_equivalence(margin, sd, alpha=0.05, power=0.8):
+    """TOST, expected difference 0, equal allocation, each test one-sided alpha.
+    For a non-zero expected difference or unequal allocation use
+    calculators.exact_methods.equivalence_means (exact TOST power)."""
     z_alpha = stats.norm.ppf(1 - alpha)
-    z_beta = stats.norm.ppf(power)
-    n = 2 * ((z_alpha + z_beta) * sd / margin) ** 2
+    z_beta_half = stats.norm.ppf(1 - (1 - power) / 2)
+    n = 2 * ((z_alpha + z_beta_half) * sd / margin) ** 2
     return int(np.ceil(n))
 ```
+
+For a 90% power, 5% per-test equivalence trial with SD 10 and margin 5, the exact
+TOST calculation gives 87 per group (174 total), the same as the Evidencia calculator.
 
 ## 10. Reporting Guidelines
 
