@@ -36,14 +36,16 @@ class SampleSizeCalculator:
         z_alpha = stats.norm.ppf(1 - alpha/2)
         z_beta = stats.norm.ppf(power)
         
-        events = ((z_alpha + z_beta) ** 2) / (p_event * (np.log(hazard_ratio) ** 2))
-        n_per_group = events / p_event
+        # Schoenfeld formula for 1:1 allocation: total events E = 4*(z_a + z_b)^2 / log(HR)^2
+        events_total = 4 * ((z_alpha + z_beta) ** 2) / (np.log(hazard_ratio) ** 2)
+        events_per_group = events_total / 2
+        n_per_group = int(np.ceil(events_per_group / p_event))
         
         return {
-            "events_per_group": int(np.ceil(events / 2)),
-            "total_events": int(np.ceil(events)),
-            "n_per_group": int(np.ceil(n_per_group)),
-            "total_n": int(np.ceil(n_per_group * 2))
+            "events_per_group": int(np.ceil(events_per_group)),
+            "total_events": int(np.ceil(events_total)),
+            "n_per_group": n_per_group,
+            "total_n": int(n_per_group * 2)
         }
     
     def anova(self, f, k, alpha=0.05, power=0.8):
